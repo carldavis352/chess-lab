@@ -1,0 +1,382 @@
+<div class="play">
+  <section class="board-col">
+    @if (opponent(); as o) {
+      <div class="strip" [class.with-bar]="prefs().evalBar">
+        <app-material-strip [label]="(o.engine.version ?? o.engine.name) + ' · ' + o.level.label" [color]="engineColor()" [material]="material()" />
+        @if (clocks(); as cl) {
+          <span class="clock" [class.running]="cl[engineColor()].running" [class.low]="cl[engineColor()].low">{{ cl[engineColor()].text }}</span>
+        }
+      </div>
+    }
+    <div class="board-row">
+      @if (phase() !== 'setup' && prefs().evalBar) {
+        <app-eval-bar [whiteWin]="evalView().whiteWin" [text]="evalView().text" [orientation]="playerColor()" />
+      }
+      <app-board
+        [fen]="phase() === 'setup' ? previewFen() : shown().fen"
+        [orientation]="phase() === 'setup' ? (prefs().color === 'black' ? 'black' : 'white') : playerColor()"
+        [dests]="dests()"
+        [lastMove]="phase() === 'setup' ? undefined : lastMove()"
+        [check]="phase() === 'setup' ? false : check()"
+        [shapes]="shapes()"
+        (moved)="onBoardMove($event)"
+      />
+    </div>
+    @if (phase() !== 'setup') {
+      <div class="strip" [class.with-bar]="prefs().evalBar">
+        <app-material-strip label="You" [color]="playerColor()" [material]="material()" />
+        @if (clocks(); as cl) {
+          <span class="clock" [class.running]="cl[playerColor()].running" [class.low]="cl[playerColor()].low">{{ cl[playerColor()].text }}</span>
+        }
+      </div>
+      <div class="controls">
+        <button type="button" title="Start (↑ / Home)" (click)="first()">⏮</button>
+        <button type="button" title="Back (←)" (click)="prev()">◀</button>
+        <button type="button" title="Forward (→)" (click)="next()">▶</button>
+        <button type="button" title="Latest move (↓ / End)" (click)="last()">⏭</button>
+        <p class="status" [class.over]="phase() === 'over'">{{ status() }}</p>
+      </div>
+      @if (viewing()) {
+        <p class="viewing">
+          Looking back at {{ viewLabel() }}. The game is still on{{ myTurn() ? ', and it is your move' : '' }}.
+          <button type="button" class="primary" (click)="last()">Back to the game ⏭</button>
+        </p>
+      }
+    }
+  </section>
+
+  <section class="side-col">
+    @if (phase() === 'setup') {
+      <div class="card setup">
+        <h1>{{ resumeSetup() ? 'Resume the game' : 'Play the engine' }}</h1>
+        @if (rating(); as r) {
+          <div class="my-rating">
+            <span class="label">Your rating</span>
+            <strong class="value" [title]="r.provisional ? 'Provisional: a few more rated games settle it' : '± ' + r.rd">{{ ratingText(r) }}</strong>
+            <span class="muted small">
+              @if (r.games === 0) {
+                no rated games yet
+              } @else {
+                {{ r.games }} rated {{ r.games === 1 ? 'game' : 'games' }} · {{ r.wins }} won, {{ r.draws }} drawn, {{ r.losses }} lost
+                @if (r.peak !== null) {
+                  · best {{ r.peak }}
+                }
+              }
+            </span>
+          </div>
+          <p class="muted small rating-rule">
+            Counts games against a "Rated ~" level with no help: coach Off, eval bar off, no takebacks, no coach-chat questions.
+          </p>
+        }
+        @if (resumeLoading()) {
+          <p class="muted">Opening the saved game…</p>
+        }
+        @if (resumeError()) {
+          <p class="error">{{ resumeError() }}</p>
+        }
+        @if (resumeSetup(); as r) {
+          <p class="resume-note">
+            <strong>{{ r.title }}</strong>, paused {{ r.after }}. This game doesn't record
+            {{ r.plan.side ? 'the level you played' : 'your side or the level you played' }} — pick
+            {{ r.plan.side ? 'it' : 'them' }} to carry on. The moves{{ r.plan.timeControl ? ', coach notes and clocks' : ' and coach notes' }} carry over.
+          </p>
+        }
+        @if (enginesError()) {
+          <p class="error">{{ enginesError() }}</p>
+        } @else if (engines().length === 0) {
+          <p class="muted">Looking for engines…</p>
+        } @else if (!engine()) {
+          <p class="error">No engine is available. See <a routerLink="/help">Help</a> to install Stockfish.</p>
+        }
+
+        @if (engine(); as e) {
+          @if (engines().length > 1) {
+            <label class="field">
+              <span>Engine</span>
+              <select [value]="e.id" (change)="updatePrefs({ engine: inputValue($event), level: null })">
+                @for (x of engines(); track x.id) {
+                  <option [value]="x.id" [disabled]="!x.available" [selected]="x.id === e.id">{{ x.version ?? x.name }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <p class="muted">Opponent: {{ e.version ?? e.name }}</p>
+          }
+
+          <label class="field">
+            <span>Difficulty</span>
+            <select [value]="level()?.id" (change)="updatePrefs({ level: inputValue($event) })">
+              @for (l of levels(); track l.id) {
+                <option [value]="l.id" [selected]="l.id === level()?.id">{{ l.label }}</option>
+              }
+            </select>
+          </label>
+          @if (level(); as l) {
+            <p class="blurb">{{ l.blurb }}</p>
+          }
+
+          @if (!resumeSetup() || !resumeSetup()!.plan.side) {
+          <div class="field">
+            <span>You play</span>
+            <div class="segmented">
+              @for (c of ['white', 'random', 'black']; track c) {
+                <button type="button" [class.active]="prefs().color === c" (click)="updatePrefs({ color: $any(c) })">
+                  {{ c === 'white' ? '♔ White' : c === 'black' ? '♚ Black' : 'Random' }}
+                </button>
+              }
+            </div>
+          </div>
+          }
+
+          @if (!resumeSetup()) {
+
+          @if (customFen()) {
+            <div class="custom">
+              Starting from the position you sent from the board.
+              <button type="button" class="link" (click)="clearCustom()">Use a normal start instead</button>
+            </div>
+          } @else {
+            <div class="field">
+              <span>Variant</span>
+              <div class="segmented">
+                <button type="button" [class.active]="prefs().variant === 'standard'" (click)="updatePrefs({ variant: 'standard' })">Standard</button>
+                <button type="button" [class.active]="prefs().variant === 'chess960'" (click)="updatePrefs({ variant: 'chess960' })">
+                  Freestyle (Chess960)
+                </button>
+              </div>
+            </div>
+            @if (prefs().variant === 'chess960') {
+              <div class="frc">
+                <label>
+                  Position #
+                  <input type="number" min="0" max="959" [value]="frcNumber()" (input)="setFrcNumber(inputValue($event))" />
+                </label>
+                <button type="button" (click)="randomFrc()">🎲 Random</button>
+                <span class="rank" title="White's back rank, a to h">{{ frcRank() }}</span>
+                @if (frcNumber() === STANDARD_POSITION) {
+                  <span class="muted small">(#518 is the normal start)</span>
+                }
+                @if (!e.chess960) {
+                  <p class="error small">This engine does not declare Chess960 support.</p>
+                }
+              </div>
+            }
+          }
+
+          <div class="field">
+            <span>Time</span>
+            <select (change)="pickTime(inputValue($event))" aria-label="Time control">
+              <option value="unlimited" [selected]="timeSelect() === 'unlimited'">Unlimited</option>
+              @for (g of TIME_PRESETS; track g.group) {
+                <optgroup [label]="g.group">
+                  @for (id of g.ids; track id) {
+                    <option [value]="id" [selected]="timeSelect() === id">{{ id.replace('+', ' | ') }} — {{ describeTimeControl(parseTimeControl(id)!) }}</option>
+                  }
+                </optgroup>
+              }
+              <option value="custom" [selected]="timeSelect() === 'custom'">Custom…</option>
+            </select>
+            @if (timeSelect() === 'custom' && chosenTime(); as t) {
+              <div class="custom-time">
+                <label>
+                  <input #mins type="number" min="0.25" max="180" step="0.25" [value]="t.initialMs / 60000" (change)="setCustomTime(mins.value, inc.value)" />
+                  minutes
+                </label>
+                <label>
+                  + <input #inc type="number" min="0" max="60" step="1" [value]="t.incrementMs / 1000" (change)="setCustomTime(mins.value, inc.value)" />
+                  seconds a move
+                </label>
+              </div>
+            }
+          </div>
+          <p class="blurb">
+            @if (chosenTime(); as t) {
+              {{ describeTimeControl(t) }} each. Your clock runs on your turn, the engine's while it thinks; run out and you lose.
+              The clocks stop while the coach checks a move, and a takeback gives no time back.
+            } @else {
+              No clocks: take as long as you like.
+            }
+          </p>
+
+          <label class="check">
+            <input type="checkbox" [checked]="prefs().evalBar" (change)="updatePrefs({ evalBar: $any($event.target).checked })" />
+            Show the evaluation bar while I play
+          </label>
+          }
+
+          <label class="field">
+            <span>Coach</span>
+            <select (change)="updatePrefs({ coach: $any(inputValue($event)) })">
+              @for (s of COACH_SETTINGS; track s.id) {
+                <option [value]="s.id" [selected]="s.id === prefs().coach">{{ s.label }}</option>
+              }
+            </select>
+          </label>
+          <p class="blurb">{{ coachBlurb() }}</p>
+
+          @if (unrated().length === 0) {
+            <p class="rating-note rated">✓ This game will count toward your rating.</p>
+          } @else {
+            <p class="rating-note">Won't count toward your rating: {{ unrated().join('; ') }}.</p>
+          }
+
+          @if (resumeSetup()) {
+            <button type="button" class="primary big" [disabled]="!level()" (click)="resumeFromSetup()">Resume game</button>
+            <button type="button" class="link" (click)="newGame()">Start a new game instead</button>
+          } @else {
+            <label class="field">
+              <span>Your name in the PGN</span>
+              <input type="text" [value]="prefs().name" (change)="updatePrefs({ name: inputValue($event) })" />
+            </label>
+
+            <button type="button" class="primary big" [disabled]="!level()" (click)="start()">Start game</button>
+          }
+        }
+      </div>
+    } @else {
+      <div class="card">
+        @if (opponent(); as o) {
+          <p class="vs">
+            You ({{ playerColor() }}) vs <strong>{{ o.engine.version ?? o.engine.name }}</strong> — {{ o.level.label }}
+            @if (timeControl(); as t) {
+              · {{ describeTimeControl(t) }}
+            }
+            @if (tree().chess960) {
+              <span class="badge">Freestyle</span>
+            }
+            @if (unrated().length === 0) {
+              <span class="badge rated" title="No help so far: the result will count toward your rating">Rated</span>
+            } @else {
+              <span class="badge unrated" [title]="'Not rated: ' + unrated().join('; ')">Unrated</span>
+            }
+          </p>
+          @if (phase() === 'playing' && unrated().length > 0) {
+            <p class="muted small unrated-why">Not rated: {{ unrated().join('; ') }}.</p>
+          }
+          @if (phase() === 'over' && savedId()) {
+            @if (ratedGame(); as g) {
+              <p class="rating-change">
+                Your rating {{ g.before }} → <strong>{{ g.after }}{{ g.provisional ? '?' : '' }}</strong>
+                <span [class.up]="g.change > 0" [class.down]="g.change < 0">({{ changeText(g.change) }})</span>
+              </p>
+            } @else if (result()?.result === '*') {
+              <p class="muted small">Saved unfinished: it counts toward your rating once you resume and finish it{{ unrated().length ? ' — but not this one: ' + unrated().join('; ') : '' }}.</p>
+            } @else if (unrated().length > 0) {
+              <p class="muted small">Not rated: {{ unrated().join('; ') }}.</p>
+            }
+          }
+        }
+        <div class="game-settings">
+          @if (phase() === 'playing') {
+            <label class="coach-setting">
+              Coach
+              <select (change)="updatePrefs({ coach: $any(inputValue($event)) })">
+                @for (s of COACH_SETTINGS; track s.id) {
+                  <option [value]="s.id" [selected]="s.id === prefs().coach">{{ s.label }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="coach-setting">
+            <input type="checkbox" [checked]="prefs().evalBar" (change)="updatePrefs({ evalBar: $any($event.target).checked })" />
+            Eval bar
+          </label>
+        </div>
+
+        @if (paused(); as p) {
+          <div class="coach-card" [attr.data-judgement]="p.verdict.judgement">
+            <p class="verdict">
+              <strong>{{ GLYPH[p.verdict.judgement] }} {{ JUDGEMENT_LABEL[p.verdict.judgement] }}</strong>
+              <span class="move">{{ moveLabel(p.verdict) }}</span>
+            </p>
+            <p class="cost">
+              {{ winChange(p.verdict) }} · eval {{ p.verdict.evalBefore }} → {{ p.verdict.terminal ?? p.verdict.evalAfter }}
+            </p>
+            @if (p.verdict.note) {
+              <p class="note">{{ p.verdict.note }}.</p>
+            }
+            <ul class="facts">
+              @for (f of p.verdict.facts; track $index) {
+                <li>{{ f.text }}</li>
+              }
+            </ul>
+            @if (p.view === 'threat') {
+              @if (p.verdict.reply; as reply) {
+                @if (reply.text) {
+                  <p class="line"><span class="tag threat">Their best reply</span> {{ reply.text }}</p>
+                }
+              }
+            } @else {
+              @if (p.verdict.best; as best) {
+                <p class="line">
+                  <span class="tag better">Better</span> {{ best.text }} <span class="muted">({{ best.evalText }})</span>
+                </p>
+              }
+            }
+            <div class="row-buttons">
+              <button type="button" class="primary" (click)="retryMove()">↶ Take back &amp; try again</button>
+              @if (p.verdict.best) {
+                <button type="button" (click)="toggleCardView()">
+                  {{ p.view === 'threat' ? 'Show the better move' : 'Show their threat' }}
+                </button>
+              }
+              <button type="button" (click)="playOn()">Play on</button>
+              <button type="button" class="link" (click)="askAbout(p.verdict)">Ask the coach about it</button>
+            </div>
+            <p class="engine">{{ p.verdict.version ?? p.verdict.engine }} · depth {{ p.verdict.depth }} · evals from White's side</p>
+          </div>
+        } @else if (lastNote(); as n) {
+          <p class="coach-note" [attr.data-judgement]="n.verdict.judgement">
+            <strong>Coach:</strong> {{ moveLabel(n.verdict) }} — {{ JUDGEMENT_LABEL[n.verdict.judgement].toLowerCase() }}.
+            @if (isSlip(n.verdict)) {
+              @if (n.verdict.facts[0]; as f) {
+                {{ f.text }}
+              }
+              @if (n.verdict.best; as best) {
+                Better was {{ best.san[0] }}.
+              }
+            }
+          </p>
+        }
+        @if (coachError()) {
+          <p class="error small">Coach unavailable: {{ coachError() }}</p>
+        }
+
+        <div class="moves">
+          <app-move-list
+            [root]="tree().root"
+            [version]="version()"
+            [currentId]="listId()"
+            [judgements]="judgements()"
+            (select)="select($event)"
+          />
+        </div>
+        @if (phase() === 'over' && commentLine()) {
+          <p class="comment">{{ commentLine() }}</p>
+        }
+        @if (error()) {
+          <p class="error">{{ error() }} <button type="button" class="link" (click)="retryEngine()">Retry</button></p>
+        }
+        <div class="row-buttons">
+          @if (phase() === 'playing') {
+            <button type="button" [disabled]="thinking() || checking()" (click)="takeback()">Take back</button>
+            <button type="button" class="danger" (click)="resign()">Resign</button>
+            <button type="button" (click)="stop()" title="Stop and save the game unfinished">Save &amp; stop</button>
+          } @else {
+            @if (savedId()) {
+              <button type="button" class="primary" (click)="review()">Review this game</button>
+            } @else if (saveError()) {
+              <span class="error">Not saved: {{ saveError() }}</span>
+            } @else if (tree().root.children.length > 0) {
+              <span class="muted">Saving…</span>
+            }
+            <button type="button" (click)="newGame()">New game</button>
+          }
+        </div>
+      </div>
+      <div class="card">
+        <app-coach-chat [context]="chatContext()" [resetKey]="tree()" (asked)="onChatAsked()" />
+      </div>
+    }
+  </section>
+</div>
