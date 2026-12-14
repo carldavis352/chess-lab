@@ -1,0 +1,367 @@
+<div class="page-head">
+  <h1>Puzzles</h1>
+  <nav class="tabs">
+    <button type="button" [class.active]="tab() === 'solve'" (click)="setTab('solve')">Solve</button>
+    <button type="button" [class.active]="tab() === 'endgames'" (click)="setTab('endgames')">Endgames</button>
+    <button type="button" [class.active]="tab() === 'sources'" (click)="setTab('sources')">Puzzles &amp; progress</button>
+  </nav>
+</div>
+
+@switch (tab()) {
+  @case ('solve') {
+    <div class="solve">
+      <section class="board-col">
+        <div class="board-wrap" [class.good]="glow() === 'good' || phase() === 'solved'" [class.wrong]="glow() === 'wrong'">
+          <app-board
+            [fen]="boardFen()"
+            [orientation]="puzzle()?.solver ?? 'white'"
+            [dests]="dests()"
+            [lastMove]="lastMove()"
+            [check]="check()"
+            [shapes]="hintShapes()"
+            (moved)="onMove($event)"
+          />
+        </div>
+        @if (puzzle()) {
+          <div class="controls">
+            @if (!ended()) {
+              <button type="button" (click)="hint()" [disabled]="!yourTurn()" title="Show the piece to move, then the move">💡 Hint</button>
+              <button type="button" (click)="showSolution()" [disabled]="phase() === 'intro'">Show solution</button>
+            } @else {
+              <button type="button" (click)="retry()">↺ Try again</button>
+            }
+            <span class="spacer"></span>
+            <button type="button" [class.primary]="ended()" (click)="next()">Next puzzle →</button>
+          </div>
+        }
+      </section>
+
+      <section class="side-col">
+        <div class="card status-card">
+          @if (loading() && !puzzle()) {
+            <p class="muted">Finding a puzzle…</p>
+          } @else if (error()) {
+            <p class="error">{{ error() }}</p>
+          } @else if (!puzzle()) {
+            <p>{{ empty() }}</p>
+            <div class="row-buttons">
+              @if (mode() === 'review') {
+                <button type="button" (click)="setMode('new')">Back to new puzzles</button>
+              }
+              <button type="button" (click)="setTab('sources')">Get more puzzles</button>
+            </div>
+          } @else {
+            @let p = puzzle()!;
+            <div class="turn">
+              <span class="swatch" [class.black]="p.solver === 'black'"></span>
+              <span class="turn-text">
+              @switch (phase()) {
+                @case ('intro') {
+                  <span class="muted">Watch the opponent's move…</span>
+                }
+                @case ('play') {
+                  @if (feedback() === 'wrong') {
+                    <strong class="bad">✗ Not the move.</strong> <span>Try again, or show the solution.</span>
+                  } @else if (feedback() === 'good') {
+                    <strong class="ok">✓ Best move!</strong> <span>Keep going.</span>
+                  } @else {
+                    <span>{{ prompt() }}</span>
+                  }
+                }
+                @case ('solved') {
+                  @if (mistakes() === 0 && hints() === 0) {
+                    <strong class="ok">✓ Solved!</strong>
+                  } @else {
+                    <strong class="ok">✓ Solved</strong> <span class="muted">— {{ hints() ? 'with a hint' : 'after a miss' }}, so it will come back for review.</span>
+                  }
+                }
+                @case ('failed') {
+                  <strong class="bad">Puzzle failed.</strong> <span class="muted">It will come back for review.</span>
+                }
+              }
+              </span>
+            </div>
+
+            <h2 class="puzzle-title">{{ title() }}</h2>
+            @if (p.game; as g) {
+              <p class="muted small">
+                {{ g.date ?? 'undated' }} · {{ g.white ?? '?' }} vs {{ g.black ?? '?' }} · after {{ setupMove() }}
+                @if (g.you === 'opponent') {
+                  <br />This was your opponent's chance after your move.
+                }
+              </p>
+            } @else if (p.lichess && !ended()) {
+              <p class="muted small">Rated {{ p.rating }} — the themes show once it's done.</p>
+            }
+
+            @if (pick()?.reason === 'review') {
+              <p class="badge review-badge">Review — you missed this one before</p>
+            }
+            @if (gameSet(); as set) {
+              <p class="badge">Puzzle {{ set.index + 1 }} of {{ set.puzzles.length }} from this game</p>
+            }
+
+            @if (ended()) {
+              <div class="answer">
+                <span class="lbl">Solution</span>
+                <span class="line">{{ solution() }}</span>
+              </div>
+              @if (p.game; as g) {
+                @if (g.played) {
+                  <p class="small">
+                    In the game, {{ g.you === 'solver' ? 'you' : g.you === 'opponent' ? 'your opponent' : (p.solver === 'white' ? 'White' : 'Black') }}
+                    played <strong>{{ g.played }}</strong>{{ g.found ? ' — and found it.' : ' — and missed it.' }}
+                  </p>
+                } @else {
+                  <p class="small muted">The game ended here, before this move could be played.</p>
+                }
+              }
+              @if (result(); as r) {
+                @if (r.attempt.rated) {
+                  <p class="small">
+                    Rating {{ r.rating.after.rating }}{{ r.rating.after.provisional ? '?' : '' }}
+                    <span [class.ok]="r.rating.change > 0" [class.bad]="r.rating.change < 0">({{ r.rating.change > 0 ? '+' : '' }}{{ r.rating.change }})</span>
+                  </p>
+                }
+              }
+              @if (recordError()) {
+                <p class="error small">{{ recordError() }}</p>
+              }
+              <div class="chips">
+                @if (p.rating) {
+                  <span class="chip plain">Rated {{ p.rating }}</span>
+                }
+                @for (t of p.themes; track t) {
+                  <span class="chip plain">{{ themeLabel(t) }}</span>
+                }
+              </div>
+              <div class="row-buttons">
+                @if (p.game; as g) {
+                  <a [routerLink]="['/game', g.id]" [queryParams]="{ ply: g.ply }">Open the game at this move</a>
+                }
+                @if (p.lichess?.gameUrl; as url) {
+                  <a [href]="url" target="_blank" rel="noopener">The game on Lichess</a>
+                }
+                <a routerLink="/analysis" [queryParams]="analyseParams()">Analyse the position</a>
+              </div>
+            }
+          }
+        </div>
+
+        @if (ended() && puzzle()) {
+          <div class="card">
+            <div class="row-buttons explain">
+              <button type="button" (click)="explain()">Explain this puzzle</button>
+              <span class="muted small">asks the coach below</span>
+            </div>
+            <app-coach-chat [context]="chatContext()" [resetKey]="puzzle()?.id" />
+          </div>
+        }
+
+        <div class="card filters">
+          @if (stats(); as s) {
+            <div class="rating-row">
+              <span class="rating">{{ s.rating.rating }}{{ s.rating.provisional ? '?' : '' }}</span>
+              <span class="muted small">
+                puzzle rating{{ s.rating.provisional ? ' (still settling)' : '' }} · today {{ s.attempts.todaySolved }}/{{ s.attempts.today }}
+                @if (s.attempts.streak > 1) {
+                  · streak {{ s.attempts.streak }}
+                }
+              </span>
+            </div>
+            <p class="muted tiny">The rating counts first tries at Lichess puzzles, which are rated. Your own games' puzzles train, unrated.</p>
+          }
+          <div class="filter-row">
+            <span class="lbl">Puzzles</span>
+            <div class="segmented">
+              <button type="button" [class.active]="filter().source === 'all'" (click)="setFilter({ source: 'all' })">All</button>
+              <button type="button" [class.active]="filter().source === 'games'" (click)="setFilter({ source: 'games' })">
+                My games @if (stats(); as s) { <span class="n">{{ s.pools.games.total }}</span> }
+              </button>
+              <button type="button" [class.active]="filter().source === 'lichess'" (click)="setFilter({ source: 'lichess' })">
+                Lichess @if (stats(); as s) { <span class="n">{{ s.pools.lichess.total }}</span> }
+              </button>
+            </div>
+          </div>
+          @if (filter().source !== 'lichess') {
+            <div class="filter-row">
+              <span class="lbl">Whose chance</span>
+              <select [value]="filter().side" (change)="setFilter({ side: $any(inputValue($event)) })">
+                <option value="any" [selected]="filter().side === 'any'">Everyone's</option>
+                <option value="you" [selected]="filter().side === 'you'">Mine{{ stats() ? ' (' + stats()!.pools.games.yours + ')' : '' }}</option>
+                <option value="missed" [selected]="filter().side === 'missed'">Mine that I missed{{ stats() ? ' (' + stats()!.pools.games.missed + ')' : '' }}</option>
+                <option value="opponent" [selected]="filter().side === 'opponent'">My opponents'{{ stats() ? ' (' + stats()!.pools.games.theirs + ')' : '' }}</option>
+              </select>
+            </div>
+          }
+          <div class="filter-row">
+            <span class="lbl">Theme</span>
+            <select (change)="setFilter({ theme: inputValue($event) || null })">
+              <option value="" [selected]="!filter().theme">Any</option>
+              @for (t of themeOptions(); track t.theme) {
+                <option [value]="t.theme" [selected]="t.theme === filter().theme">{{ themeLabel(t.theme) }} ({{ t.puzzles }})</option>
+              }
+            </select>
+          </div>
+          <div class="row-buttons">
+            @if (mode() === 'review') {
+              <button type="button" class="active-mode" (click)="setMode('new')">Reviewing missed puzzles — back to new</button>
+            } @else if (stats()?.due) {
+              <button type="button" (click)="setMode('review')">Review {{ stats()!.due }} missed puzzle{{ stats()!.due === 1 ? '' : 's' }}</button>
+            }
+            @if (pick(); as k) {
+              <span class="muted small">{{ k.unseen }} new in this set</span>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+
+  @case ('endgames') {
+    <app-endgames-panel />
+  }
+
+  @case ('sources') {
+    <div class="sources">
+      @if (sourceError()) {
+        <p class="error">{{ sourceError() }}</p>
+      }
+      <div class="card">
+        <h2>From your games</h2>
+        <p class="muted small">
+          Stockfish looks through each game for the moment a move handed someone a win — and checks that only one move takes it,
+          the same rules Lichess uses to make its puzzles. Games you've analysed use that analysis; the rest get a quicker pass.
+          It runs in the background{{ scan()?.workers ? ', ' + scan()!.workers + ' engines at a time' : '' }}; new games are picked up next time.
+        </p>
+        @if (scan(); as s) {
+          @if (s.games; as g) {
+            <p>
+              <strong>{{ g.scanned }}</strong> of {{ g.eligible }} games searched ·
+              <strong>{{ stats()?.pools?.games?.total ?? 0 }}</strong> puzzles found
+              @if (stats(); as st) {
+                <span class="muted">({{ st.pools.games.yours }} your chances, {{ st.pools.games.missed }} of them missed; {{ st.pools.games.theirs }} your opponents')</span>
+              }
+            </p>
+          }
+          @if (s.job.status === 'running' || s.job.status === 'stopping') {
+            <div class="progress"><div [style.width.%]="percent(s.job.done, s.job.total)"></div></div>
+            <p class="small">
+              {{ s.job.done }} / {{ s.job.total }} games · {{ s.job.found }} puzzle{{ s.job.found === 1 ? '' : 's' }} so far
+              @if (scanEta()) {
+                · {{ scanEta() }}
+              }
+              @if (s.job.status === 'stopping') {
+                · stopping after the games in progress…
+              }
+            </p>
+            <button type="button" (click)="stopScan()" [disabled]="s.job.status === 'stopping'">Stop</button>
+          } @else {
+            @if (s.job.status === 'done' || s.job.status === 'stopped') {
+              <p class="small muted">
+                Last run: {{ s.job.done }} game{{ s.job.done === 1 ? '' : 's' }}, {{ s.job.found }} puzzle{{ s.job.found === 1 ? '' : 's' }} found{{ s.job.status === 'stopped' ? ' (stopped)' : '' }}{{ s.job.failed ? ', ' + s.job.failed + ' failed' : '' }}.
+              </p>
+            }
+            @if (s.job.error) {
+              <p class="error small">{{ s.job.error }}</p>
+            }
+            <button type="button" class="primary" [disabled]="!s.games?.due" (click)="startScan()">
+              {{ s.games?.due ? 'Find puzzles in ' + s.games!.due + ' game' + (s.games!.due === 1 ? '' : 's') : 'Every game has been searched' }}
+            </button>
+          }
+        }
+      </div>
+
+      <div class="card">
+        <h2>From Lichess</h2>
+        <p class="muted small">
+          Imported from the Lichess puzzle database (free to use, CC0) — rated and tagged by theme. Only what you ask for is
+          downloaded; each import adds puzzles you don't have yet.
+        </p>
+        @if (lichess(); as l) {
+          <p><strong>{{ l.puzzles ?? 0 }}</strong> Lichess puzzles in your library</p>
+          @if (l.job.status === 'running' || l.job.status === 'stopping') {
+            <div class="progress"><div [style.width.%]="percent(l.job.matched, l.job.filter?.count)"></div></div>
+            <p class="small">
+              {{ l.job.matched }} / {{ l.job.filter?.count }} found · {{ l.job.rows.toLocaleString() }} puzzles read · {{ mb(l.job.bytes) }}
+              {{ l.job.totalBytes ? 'of ' + mb(l.job.totalBytes) : '' }} downloaded
+            </p>
+            <button type="button" (click)="stopImport()" [disabled]="l.job.status === 'stopping'">Stop (keeps what's found)</button>
+          } @else {
+            @if (l.job.status === 'done' || l.job.status === 'stopped') {
+              <p class="small muted">Last import added {{ l.job.added }} puzzles.</p>
+            }
+            @if (l.job.error) {
+              <p class="error small">{{ l.job.error }}</p>
+            }
+            <div class="import-form">
+              <label>
+                How many
+                <input type="number" min="1" max="20000" [value]="importCount()" (change)="importCount.set(number(inputValue($event)))" />
+              </label>
+              <label>
+                Rated from
+                <input type="number" min="0" max="4000" step="50" [value]="importMin()" (change)="importMin.set(number(inputValue($event)))" />
+              </label>
+              <label>
+                to
+                <input type="number" min="0" max="4000" step="50" [value]="importMax()" (change)="importMax.set(number(inputValue($event)))" />
+              </label>
+            </div>
+            <span class="lbl">Themes <span class="muted small">(none picked = any)</span></span>
+            <div class="chips">
+              @for (t of IMPORT_THEMES; track t) {
+                <button type="button" class="chip" [class.on]="importThemes().includes(t)" (click)="toggleImportTheme(t)">{{ themeLabel(t) }}</button>
+              }
+            </div>
+            <div class="row-buttons">
+              <button type="button" class="primary" (click)="startImport()">Import {{ importCount() }} puzzles</button>
+            </div>
+          }
+        }
+      </div>
+
+      @if (stats(); as s) {
+        <div class="card">
+          <h2>Progress</h2>
+          <p>
+            Rating <strong>{{ s.rating.rating }}{{ s.rating.provisional ? '?' : '' }}</strong> after {{ s.rating.games }} rated
+            puzzle{{ s.rating.games === 1 ? '' : 's' }} · {{ s.attempts.solved }} of {{ s.attempts.total }} attempts solved first time
+            · {{ s.due }} due for review
+          </p>
+          @if (s.themes.length) {
+            <table class="themes">
+              <thead>
+                <tr><th>Theme</th><th>Puzzles</th><th>Tried</th><th>Solved</th></tr>
+              </thead>
+              <tbody>
+                @for (t of s.themes; track t.theme) {
+                  <tr>
+                    <td>{{ themeLabel(t.theme) }}</td>
+                    <td>{{ t.puzzles }}</td>
+                    <td>{{ t.attempts }}</td>
+                    <td>{{ solvedPercent(t.solved, t.attempts) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          @if (s.recent.length) {
+            <h3>Recent</h3>
+            <ul class="recent">
+              @for (r of s.recent; track r.at) {
+                <li>
+                  <span [class.ok]="r.solved" [class.bad]="!r.solved">{{ r.solved ? '✓' : '✗' }}</span>
+                  <a [routerLink]="[]" [queryParams]="{ id: r.puzzle }">{{ puzzleLabel(r.puzzle) }}</a>
+                  @if (r.ratingAfter) {
+                    <span class="muted small">→ {{ r.ratingAfter }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+  }
+}
