@@ -89,6 +89,34 @@ describe('the AI settings', () => {
     expect(key()).toBeUndefined();
   });
 
+  it('saves a coach’s model and effort, and keeps everything else', async () => {
+    const dir = temp();
+    const file = join(dir, 'config.json');
+    const raw = { dataDir: dir, assistants: { local: false, grok: false, claude: { path: '/opt/claude' }, api: { baseUrl: 'https://api.example.com/v1', apiKey: 'k' } } };
+    writeFileSync(file, JSON.stringify(raw));
+    const app = makeApp(raw, file);
+    const put = (coach: unknown) => request(app).put('/api/settings').send({ coach });
+    const saved = () => JSON.parse(readFileSync(file, 'utf-8')).assistants;
+
+    expect((await put({ id: 'claude', model: 'sonnet', effort: 'low' })).status).toBe(200);
+    expect(saved().claude).toEqual({ path: '/opt/claude', model: 'sonnet', effort: 'low' });
+    await put({ id: 'claude', model: null, effort: null });
+    expect(saved()).toEqual(raw.assistants);
+
+    await put({ id: 'lmstudio', model: 'phi-4', effort: 'low' });
+    expect(saved().lmstudio).toEqual({ model: 'phi-4' });
+    await put({ id: 'lmstudio', model: null });
+    expect(saved().lmstudio).toBeUndefined();
+    await put({ id: 'api', model: 'small' });
+    expect(saved().api).toEqual({ ...raw.assistants.api, model: 'small' });
+
+    const before = saved();
+    for (const bad of [{ id: 'grok', model: 'x' }, { id: 'stockfish', model: 'x' }, { id: '__proto__', model: 'x' }, { id: 'claude', model: 'a b; c' }, { id: 'claude', model: 7 }, null]) {
+      expect((await put(bad)).status).toBe(400);
+    }
+    expect(saved()).toEqual(before);
+  });
+
   it('refuses addresses that are not plain http', () => {
     for (const baseUrl of ['file:///etc', 'https://user:pass@example.com/v1', 'nonsense', 'https://example.com/v1?key=x']) {
       expect(() => normalizeConfig({ assistants: { api: { baseUrl } } }, tmpdir())).toThrow(ConfigError);

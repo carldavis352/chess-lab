@@ -2,6 +2,7 @@ import { accessSync, chmodSync, constants, cpSync, existsSync, mkdirSync, statSy
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigError, normalizeApi, normalizeConfig, readRawConfig, suggestedDataDir, type Config } from './config.js';
+import { CLI_IDS } from './assistants/providers.js';
 import { BadRequest } from './errors.js';
 import { writeFileAtomic } from './platform/atomicWrite.js';
 
@@ -46,6 +47,8 @@ export function settingsView(config: Config, configPath: string | null, canEdit:
     },
   };
 }
+
+const COACHES_WITH_MODELS: string[] = [...CLI_IDS, 'ollama', 'lmstudio', 'api'];
 
 /** The starter endgames that come with the app. */
 const STARTER = resolve(dirname(fileURLToPath(import.meta.url)), '../starter');
@@ -93,7 +96,29 @@ export function applyChange(raw: Record<string, unknown>, change: Record<string,
     }
     next.assistants = assistants;
   }
+  if (change.coach !== undefined) next.assistants = withCoachModel(next.assistants, change.coach);
   return next;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The `assistants` settings with one coach's model and effort set; null for either means its default. */
+function withCoachModel(raw: unknown, change: unknown): Record<string, unknown> {
+  const assistants: Record<string, unknown> = isObject(raw) ? { ...raw } : {};
+  const { id, model, effort } = isObject(change) ? change : {};
+  if (typeof id !== 'string' || !COACHES_WITH_MODELS.includes(id)) throw new BadRequest('That coach has no model to choose');
+  const old = assistants[id];
+  if (old === false || (id === 'api' && !isObject(old))) throw new BadRequest(`${id} is turned off in the settings file`);
+  const entry: Record<string, unknown> = isObject(old) ? { ...old } : {};
+  // Only the AI tools take an effort.
+  const given = (CLI_IDS as string[]).includes(id) ? { model, effort } : { model };
+  for (const [key, value] of Object.entries(given)) {
+    if (value === undefined || value === null || value === '') delete entry[key];
+    else entry[key] = value;
+  }
+  if (Object.keys(entry).length > 0) assistants[id] = entry;
+  else delete assistants[id];
+  return assistants;
 }
 
 function originOf(url: unknown): string | null {

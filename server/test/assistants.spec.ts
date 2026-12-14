@@ -345,7 +345,7 @@ describe('the coach chat endpoint', () => {
     expect(claude).toMatchObject({ id: 'claude', name: 'Claude', available: true, engineTools: false, sendsData: true, model: 'haiku', effort: null });
     expect((claude!.models as { id: string }[]).map((m) => m.id)).toEqual(['haiku', 'sonnet', 'opus', 'fable']);
     expect(claude!.efforts).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
-    expect(grok).toEqual({ id: 'grok', name: 'Grok', available: false, sendsData: true, engineTools: false, model: null, effort: null, models: [], efforts: [] });
+    expect(grok).toEqual({ id: 'grok', name: 'Grok', available: false, sendsData: true, engineTools: false, model: null, savedModel: null, effort: null, models: [], efforts: [] });
   });
 
   it('runs the model and effort a question asks for, and says which model answered', async () => {

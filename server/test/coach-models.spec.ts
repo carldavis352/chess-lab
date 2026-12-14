@@ -161,6 +161,18 @@ describe('choosing a model', () => {
     expect(stripThinking('still thinking</think>Take it.')).toBe('Take it.');
   });
 
+  it('asks a local server for the saved model, or another when it was removed', async () => {
+    const config = normalizeConfig({ assistants: { ollama: { model: 'big:70b' } } }, tmpdir()).assistants;
+    const all = new Assistants(assistantsFrom(config), null, 1000);
+    const asked = (...ids: string[]) => {
+      all.models = async () => models(...ids);
+      return all.choose(all.get('ollama'), {}).then((d) => d.model);
+    };
+    expect(await asked('tiny:1b', 'big:70b')).toBe('big:70b');
+    expect(await asked('tiny:1b', 'other:9b')).toBe('tiny:1b');
+    expect(() => normalizeConfig({ assistants: { ollama: 'big:70b' } }, tmpdir())).toThrow(/assistants.ollama/);
+  });
+
   it('always offers Stockfish alone, and leaves out what is turned off', () => {
     const ids = (raw: object) => assistantsFrom(normalizeConfig({ assistants: raw }, tmpdir()).assistants).map((d) => d.id);
     const off = { claude: false, codex: false, grok: false, agy: false };
