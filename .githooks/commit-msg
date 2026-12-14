@@ -1,0 +1,4 @@
+#!/bin/sh
+# Conventional commit format, no private links, no personal details.
+node scripts/check-commit-msg.ts "$1" || exit 1
+exec node scripts/check-private.ts --message "$1"
