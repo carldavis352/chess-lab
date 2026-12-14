@@ -1,0 +1,203 @@
+/* Global styles — plain CSS, no component library.
+   All colors come from custom properties so `<html data-theme="dark">`
+   (set by ThemeService) restyles the whole app. */
+
+:root {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --text: #23262e;
+  --muted: #6b7284;
+  --faint: #9aa1b2;
+  --border: #e0e3ea;
+  --border-strong: #c8cdd8;
+  --accent: #2f6fed;
+  --accent-hover: #245cd0;
+  --accent-contrast: #ffffff;
+  --danger-text: #b42318;
+  --danger-border: #e4b8b4;
+  --danger-bg: #fbeae9;
+  --toolbar-bg: #f7f8fa;
+  --toolbar-hover: #e8ebf1;
+  --code-bg: #f0f1f5;
+  --shadow: rgb(0 0 0 / 6%);
+  --mark-bg: #fde68a;
+  --card-back-bg: #f6f9ff;
+  --card-back-border: #c9d8f7;
+  --nav-bg: #1f2430;
+  --nav-text: #e6e8ee;
+  --nav-link: #aab2c5;
+  --nav-hover: #323a4d;
+  /* Outline behind small pieces off the board (taken pieces), so black ones read on dark. */
+  --piece-halo: transparent;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #14161c;
+  --surface: #1e222b;
+  --text: #e4e7ee;
+  --muted: #98a0b3;
+  --faint: #6d7488;
+  --border: #2c313d;
+  --border-strong: #3a4150;
+  --accent: #5b8dff;
+  --accent-hover: #7aa2ff;
+  --accent-contrast: #0f1320;
+  --danger-text: #f1918a;
+  --danger-border: #6b3d3a;
+  --danger-bg: #3a2422;
+  --toolbar-bg: #232834;
+  --toolbar-hover: #303748;
+  --code-bg: #272c38;
+  --shadow: rgb(0 0 0 / 40%);
+  --mark-bg: #7a651f;
+  --card-back-bg: #1d2536;
+  --card-back-border: #33456b;
+  --nav-bg: #10131a;
+  --nav-text: #e6e8ee;
+  --nav-link: #aab2c5;
+  --nav-hover: #2a3040;
+  --piece-halo: rgb(255 255 255 / 70%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.35rem 0.8rem;
+}
+
+button:hover {
+  background: var(--toolbar-hover);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+button.primary:hover {
+  background: var(--accent-hover);
+}
+
+button.danger {
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}
+
+button.danger:hover {
+  background: var(--danger-bg);
+}
+
+input[type='text'],
+textarea {
+  font: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* rendered markdown */
+.md p:first-child {
+  margin-top: 0;
+}
+.md p:last-child {
+  margin-bottom: 0;
+}
+.md pre {
+  background: var(--code-bg);
+  padding: 0.6rem;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.md code {
+  background: var(--code-bg);
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+}
+.md mark {
+  background: var(--mark-bg);
+  color: var(--text);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.md img {
+  max-width: 100%;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* chessground: board colours come from chessground.brown.css; coordinates
+   follow the square colours so they read on both themes. */
+cg-board {
+  border-radius: 4px;
+}
+
+.cg-wrap coords {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* a1 is dark: light text on it. From Black's side the corner square is light. */
+.cg-wrap coords.ranks coord:nth-child(odd),
+.cg-wrap coords.files coord:nth-child(odd),
+.cg-wrap coords.ranks.black coord:nth-child(even),
+.cg-wrap coords.files.black coord:nth-child(even) {
+  color: #f0d9b5;
+}
+
+.cg-wrap coords.ranks coord:nth-child(even),
+.cg-wrap coords.files coord:nth-child(even),
+.cg-wrap coords.ranks.black coord:nth-child(odd),
+.cg-wrap coords.files.black coord:nth-child(odd) {
+  color: #946f51;
+}
+
+/* A player's colour beside their name: games list, review header, board strips. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  border: 1px solid #8a8f9c;
+  box-sizing: border-box;
+  vertical-align: -0.05em;
+  margin-right: 0.35em;
+  background: #f7f7f7;
+}
+
+.swatch.black {
+  background: #1f1f1f;
+}
