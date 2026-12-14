@@ -1,0 +1,59 @@
+[Event "Club night"]
+[Site "Demo"]
+[Date "2026.03.04"]
+[Round "1"]
+[White "Robin Vale"]
+[Black "Sasha Birch"]
+[Result "1-0"]
+[WhiteElo "1480"]
+[BlackElo "1455"]
+[ECO "C41"]
+[Opening "Philidor Defense"]
+[TimeControl "600+5"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0
+
+[Event "Club night"]
+[Site "Demo"]
+[Date "2026.03.11"]
+[Round "2"]
+[White "Morgan Reed"]
+[Black "Robin Vale"]
+[Result "0-1"]
+[WhiteElo "1390"]
+[BlackElo "1492"]
+[ECO "C50"]
+[Opening "Italian Game"]
+[TimeControl "600+5"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1
+
+[Event "Weekend rapid"]
+[Site "Demo"]
+[Date "2026.04.18"]
+[Round "3"]
+[White "Robin Vale"]
+[Black "Jules Marsh"]
+[Result "1-0"]
+[WhiteElo "1501"]
+[BlackElo "1520"]
+[ECO "C41"]
+[Opening "Philidor Defense"]
+[TimeControl "900+10"]
+
+1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5# 1-0
+
+[Event "Weekend rapid"]
+[Site "Demo"]
+[Date "2026.04.19"]
+[Round "4"]
+[White "Kit Harlow"]
+[Black "Robin Vale"]
+[Result "1-0"]
+[WhiteElo "1610"]
+[BlackElo "1513"]
+[ECO "B15"]
+[Opening "Caro-Kann Defense"]
+[TimeControl "900+10"]
+
+1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Qd3 e5 6. dxe5 Qa5+ 7. Bd2 Qxe5 8. O-O-O Nxe4 9. Qd8+ Kxd8 10. Bg5+ Kc7 11. Bd8# 1-0
