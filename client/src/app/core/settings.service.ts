@@ -18,6 +18,8 @@ export interface Settings {
 export interface SettingsChange {
   dataDir?: string;
   local?: boolean;
+  /** A coach's saved model and effort; null = its default. */
+  coach?: { id: string; model: string | null; effort: string | null };
   api?: { baseUrl: string; model: string | null; apiKeyEnv: string | null } | null;
 }
 

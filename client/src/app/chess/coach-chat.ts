@@ -9,7 +9,9 @@ import {
   checkNote,
   defaultLabels,
   effortChoices,
+  readPicks,
   validPick,
+  writePicks,
   type AssistantInfo,
   type ChatContext,
   type ModelPick,
@@ -18,7 +20,6 @@ import {
 import { isSlip, moveLabel } from './logic/coach';
 
 const ASSISTANT_KEY = 'chess.chatAssistant';
-const PICKS_KEY = 'chess.chatModels';
 
 interface ChatMessage {
   question: string;
@@ -411,11 +412,7 @@ export class CoachChat {
 
   private savePick(id: string, pick: ModelPick): void {
     this.picks.update((all) => ({ ...all, [id]: pick }));
-    try {
-      localStorage.setItem(PICKS_KEY, JSON.stringify(this.picks()));
-    } catch {
-      /* the choice just won't persist */
-    }
+    writePicks(this.picks());
   }
 
   /** Put a question in the box (from elsewhere on the page) for the user to send or edit. */
@@ -529,15 +526,6 @@ function savedMessage(e: SavedChatEntry): ChatMessage {
     error: null,
     meta: answerMeta({ ...e, modelLabel: e.modelLabel ?? e.model }),
   };
-}
-
-function readPicks(): Record<string, ModelPick> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}') as unknown;
-    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, ModelPick>) : {};
-  } catch {
-    return {};
-  }
 }
 
 function readChoice(): string | null {
