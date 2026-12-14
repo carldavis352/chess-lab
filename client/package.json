@@ -1,0 +1,31 @@
+{
+  "name": "@chess-lab/client",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "vitest run",
+    "typecheck": "ngc -p tsconfig.app.json --noEmit"
+  },
+  "private": true,
+  "devDependencies": {
+    "@angular/common": "^21.2.0",
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/platform-browser": "^21.2.0",
+    "@angular/router": "^21.2.0",
+    "chessground": "^9.2.1",
+    "chessops": "^0.15.1",
+    "dompurify": "^3.4.12",
+    "marked": "^18.0.6",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "@angular/build": "^21.2.19",
+    "@angular/cli": "^21.2.19",
+    "@angular/compiler-cli": "^21.2.0",
+    "prettier": "^3.8.1"
+  },
+  "license": "MIT"
+}

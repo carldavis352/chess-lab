@@ -1,0 +1,43 @@
+{
+  "name": "chess-lab",
+  "version": "0.0.0-development",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Review your chess games with Stockfish and a small AI coach, on your own computer.",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "server",
+    "client",
+    "mcp"
+  ],
+  "scripts": {
+    "start": "node server/dist/server.js",
+    "dev": "node scripts/dev.ts",
+    "dev:client": "npm start -w client",
+    "build": "npm run build -w server && npm run build -w client && npm run build -w mcp",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client && npm run typecheck -w mcp && tsc -p scripts/tsconfig.json",
+    "test": "npm test -w server && npm test -w client && npm test -w mcp && npm run test:scripts",
+    "test:scripts": "node --test \"test/*.test.ts\"",
+    "check:private": "node scripts/check-private.ts",
+    "docs:check": "node scripts/check-docs.ts",
+    "docs:screenshots": "node scripts/screenshots.ts",
+    "package": "node scripts/package.ts",
+    "prepare": "node scripts/prepare.ts",
+    "demo": "node scripts/demo.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "~5.9.2",
+    "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "tar": "^8.1.8",
+    "css-what": ">=8.0.1",
+    "minimatch": ">=11.0.8",
+    "glob": ">=14.0.6"
+  }
+}
