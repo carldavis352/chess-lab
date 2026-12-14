@@ -1,0 +1,50 @@
+name: Build the Windows installer
+description: >
+  Installs the pinned Inno Setup (checked by its SHA-256 before it runs) and builds
+  installer/output/chess-lab-setup-<version>.exe. The caller has checked out the code and run
+  npm ci and npm run build.
+
+inputs:
+  version:
+    description: The version to build (v1.2.3 or 1.2.3). Empty makes a development build.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Inno Setup (pinned, checked)
+      shell: pwsh
+      env:
+        INNO_VERSION: 6.7.3
+        INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
+        INNO_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+      run: |
+        $setup = Join-Path $env:RUNNER_TEMP "innosetup-$env:INNO_VERSION.exe"
+        Invoke-WebRequest -Uri $env:INNO_URL -OutFile $setup
+        $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLower()
+        if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup $env:INNO_VERSION does not match its pinned SHA-256 ($hash)" }
+        $dir = Join-Path $env:RUNNER_TEMP 'inno'
+        $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "Inno Setup did not install ($($p.ExitCode))" }
+        "ISCC=$(Join-Path $dir 'ISCC.exe')" >> $env:GITHUB_ENV
+    - name: Build
+      shell: pwsh
+      env:
+        VERSION: ${{ inputs.version }}
+      run: node scripts/build-installer.ts "$env:VERSION"
+    - name: Install it, and check that it starts
+      shell: pwsh
+      run: |
+        $setup = Get-Item installer/output/chess-lab-setup-*.exe
+        $app = Join-Path $env:RUNNER_TEMP 'app'
+        $games = Join-Path $env:RUNNER_TEMP 'My games'
+        $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=stockfish', "/DIR=`"$app`"", "/DATADIR=`"$games`"" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "The installer failed ($($p.ExitCode))" }
+        if (-not (Test-Path (Join-Path $games 'endgames'))) { throw 'The games folder was not made' }
+        Start-Process (Join-Path $app 'ChessLab.exe') '--background'
+        for ($i = 0; $i -lt 60; $i++) { try { $health = Invoke-RestMethod http://127.0.0.1:8960/api/health; break } catch { Start-Sleep -Milliseconds 500 } }
+        if (-not $health.configured) { throw 'Chess Lab did not start with the chosen folder' }
+        $engines = (Invoke-RestMethod http://127.0.0.1:8960/api/chess/engines).engines
+        if (-not ($engines | Where-Object available)) { throw 'Stockfish was not installed, or does not start' }
+        Start-Process (Join-Path $app 'ChessLab.exe') '--quit' -Wait

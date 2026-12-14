@@ -1,0 +1,395 @@
+<div class="review">
+  <section class="board-col">
+    @if (editing()) {
+      <app-board-editor [placement]="setup().placement" [orientation]="orientation()" (changed)="editorChanged($event)" />
+    } @else {
+      <app-material-strip class="strip" [label]="player(top())" [color]="top()" [material]="material()" />
+      <div class="board-row">
+        <app-eval-bar [whiteWin]="whiteWin()" [text]="evalText()" [orientation]="orientation()" />
+        <app-board
+          [fen]="current().fen"
+          [orientation]="orientation()"
+          [dests]="dests()"
+          [lastMove]="lastMove()"
+          [check]="check()"
+          [shapes]="shapes()"
+          (moved)="onBoardMove($event)"
+        />
+      </div>
+      <app-material-strip class="strip" [label]="player(orientation())" [color]="orientation()" [material]="material()" />
+
+      <div class="controls">
+        <button type="button" title="Start (↑ / Home)" (click)="first()">⏮</button>
+        <button type="button" title="Back (←)" (click)="prev()">◀</button>
+        <button type="button" title="Forward (→)" (click)="next()">▶</button>
+        <button type="button" title="End of line (↓ / End)" (click)="last()">⏭</button>
+        <button type="button" title="Flip board (f)" (click)="flip()">⇅</button>
+        <button type="button" class="edit-board" title="Place, move and remove pieces freely (e)" (click)="openEditor()">✎ Edit board</button>
+        <span class="spacer"></span>
+        <button type="button" (click)="copyFen()">Copy FEN</button>
+        <button type="button" (click)="copyPgn()">Copy PGN</button>
+        <button type="button" (click)="playFromHere()" title="Play the engine from this position">Play from here</button>
+      </div>
+
+      @if (moveVerdict(); as v) {
+        @if (v.judgement !== 'best' && v.judgement !== 'good') {
+          <div class="verdict" [class]="v.judgement">
+            <strong>{{ labelFor(current()) }}</strong> is {{ v.judgement === 'inaccuracy' ? 'an' : 'a' }} {{ v.judgement }}
+            — {{ v.color }}'s winning chances {{ v.winBefore }}% → {{ v.winAfter }}%.
+            @if (v.note) {
+              {{ v.note }}.
+            }
+            @if (v.best) {
+              Best was <strong>{{ v.best }}</strong>
+              @if (v.bestLine.length > 1) {
+                <span class="muted">&ngsp;({{ v.bestLine.join(' ') }})</span>
+              }
+            }
+          </div>
+        }
+      }
+
+      @if (graph().length > 1) {
+        <app-eval-graph [points]="graph()" [currentPly]="current().mainline ? current().ply : null" (selectPly)="goToPly($event)" />
+      }
+
+      @if (!current().mainline) {
+        <div class="explore-note">
+          Exploring a line off the game.
+          <button type="button" class="link" (click)="deleteLine()">Delete this line</button>
+        </div>
+      }
+    }
+  </section>
+
+  <section class="side-col">
+    <header class="game-head">
+      @if (loading()) {
+        <p class="muted">Loading…</p>
+      } @else if (loadError()) {
+        <p class="error">{{ loadError() }}</p>
+        <a routerLink="/">Back to the library</a>
+      } @else {
+        @if (game(); as g) {
+          <h1>
+            <span class="swatch" title="White"></span>{{ g.white ?? '?' }} <span class="vs">vs</span>
+            <span class="swatch black" title="Black"></span>{{ g.black ?? '?' }}
+          </h1>
+        } @else {
+          <h1>{{ title() }}</h1>
+        }
+        @if (game(); as g) {
+          <p class="meta">
+            <span class="result">{{ g.result }}</span>
+            @if (g.date) {
+              · {{ g.date }}
+            }
+            @if (g.event) {
+              · {{ g.event }}
+            }
+            @if (g.timeControl) {
+              · {{ g.timeControl }}
+            }
+            @if (g.opening || g.eco) {
+              <br />{{ g.eco }} {{ g.opening }}
+            }
+            @if (g.link) {
+              · <a [href]="g.link" target="_blank" rel="noopener">source</a>
+            }
+          </p>
+          @if (puzzleCount()) {
+            <p class="small">
+              <a routerLink="/puzzles" [queryParams]="{ game: g.id }">🧩 {{ puzzleCount() }} puzzle{{ puzzleCount() === 1 ? '' : 's' }} from this game</a>
+            </p>
+          }
+          @if (resumable()) {
+            <p class="resume-row">
+              <span class="muted small">Unfinished — you paused this game.</span>
+              <button type="button" class="primary" (click)="resumeGame()">▶ Resume game</button>
+            </p>
+          }
+          @if (g.error) {
+            <p class="error">{{ g.error }}</p>
+          }
+        }
+        @if (variantLabel()) {
+          <span class="badge">{{ variantLabel() }}</span>
+        }
+      }
+    </header>
+
+    @if (editing()) {
+      <div class="card setup">
+        <h2>Edit the board</h2>
+        <p class="muted small">
+          Drag any piece to any square — no turns, no rules. To remove a piece, drag it off the board, right-click it, or pick ✕
+          and click it. To add one, drag it from the rows above and below the board, or click it there and then click squares.
+        </p>
+        @if (gameId()) {
+          <p class="muted small">The game stays as it is: the edited position opens on the analysis board.</p>
+        }
+        <div class="setup-row">
+          <span class="lbl">To move</span>
+          <div class="segmented">
+            <button type="button" [class.active]="setup().turn === 'white'" (click)="setTurn('white')">White</button>
+            <button type="button" [class.active]="setup().turn === 'black'" (click)="setTurn('black')">Black</button>
+          </div>
+        </div>
+        <div class="setup-row castling">
+          <span class="lbl">Castling</span>
+          @for (c of CASTLING_RIGHTS; track c.right) {
+            <label [class.off]="!castlingOk().includes(c.right)" [title]="castlingOk().includes(c.right) ? '' : 'Needs the king on ' + c.king + ' and the rook on ' + c.rook">
+              <input
+                type="checkbox"
+                [checked]="setup().castling.includes(c.right) && castlingOk().includes(c.right)"
+                [disabled]="!castlingOk().includes(c.right)"
+                (change)="toggleCastling(c.right, $any($event.target).checked)"
+              />
+              {{ c.label }}
+            </label>
+          }
+        </div>
+        <div class="row-buttons">
+          <button type="button" (click)="editorStart()">Start position</button>
+          <button type="button" (click)="editorClear()">Clear board</button>
+          <button type="button" (click)="flip()">⇅ Flip</button>
+        </div>
+        <label class="lbl" for="setup-fen">FEN</label>
+        <input id="setup-fen" type="text" class="fen" spellcheck="false" [value]="setupFenText()" (change)="editorFen(inputValue($event))" />
+        @if (setupFenError(); as err) {
+          <p class="error small">{{ err }}</p>
+        } @else if (setupError(); as err) {
+          <p class="error small">{{ err }}</p>
+        }
+        <div class="row-buttons">
+          <button type="button" class="primary" [disabled]="!!setupError()" (click)="applySetup()">Analyse this position</button>
+          <button type="button" [disabled]="!!setupError()" (click)="playSetup()">Play from here</button>
+          <button type="button" class="link" (click)="editing.set(false)">Cancel</button>
+        </div>
+      </div>
+    } @else {
+      @if (!gameId()) {
+        <div class="card">
+          <label class="lbl" for="paste">Paste a FEN or PGN</label>
+          <textarea id="paste" rows="3" [value]="pasteText()" (input)="pasteText.set(inputValue($event))"
+            placeholder="rnbqkbnr/pppppppp/… w KQkq - 0 1   or   1. e4 e5 2. Nf3 …"></textarea>
+          <div class="row-buttons">
+            <button type="button" (click)="loadPasted()">Load</button>
+            <button type="button" (click)="openEditor()" title="Place, move and remove pieces freely">✎ Edit board</button>
+            <button type="button" class="primary" [disabled]="saving() || tree().root.children.length === 0" (click)="saveToLibrary()">
+              Save to library
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="card engine">
+        <div class="engine-head">
+          <label class="switch">
+            <input type="checkbox" [checked]="liveOn()" (change)="toggleLive()" />
+            <span>Engine</span>
+          </label>
+          @if (engines().length > 1) {
+            <select [value]="engineId()" (change)="engineId.set(inputValue($event))">
+              @for (e of engines(); track e.id) {
+                <option [value]="e.id" [disabled]="!e.available" [selected]="e.id === engineId()">{{ e.version ?? e.name }}</option>
+              }
+            </select>
+          } @else if (engineInfo(); as e) {
+            <span class="muted">{{ e.version ?? e.name }}</span>
+          }
+          <select [value]="multipv()" (change)="multipv.set(+inputValue($event))" title="Lines">
+            @for (n of [1, 2, 3, 4, 5]; track n) {
+              <option [value]="n" [selected]="n === multipv()">{{ n }} {{ n === 1 ? 'line' : 'lines' }}</option>
+            }
+          </select>
+          @if (liveHere(); as l) {
+            <span class="depth">depth {{ l.depth }}{{ l.done ? '' : '…' }}</span>
+          }
+        </div>
+        @if (liveOn()) {
+          @if (liveError()) {
+            <p class="error">{{ liveError() }}</p>
+          } @else if (engines().length === 0) {
+            <p class="muted">No engine available — see Help.</p>
+          } @else if (liveHere(); as l) {
+            @if (l.lines.length === 0) {
+              <p class="muted">Game over in this position.</p>
+            }
+            <ol class="lines">
+              @for (line of l.lines; track line.rank) {
+                <li (click)="playLine(line.uci)" title="Click to play the first move">
+                  <span class="ev" [class.neg]="(line.eval.cp ?? 0) < 0 || (line.eval.mate ?? 0) < 0">{{ line.evalText }}</span>
+                  <span class="pv">{{ line.text }}</span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted">Thinking…</p>
+          }
+        } @else if (stored(); as s) {
+          @if (!s.terminal && s.best) {
+            <p class="stored">
+              Analysis (depth {{ s.depth }}): <strong>{{ s.evalText }}</strong>, best <strong>{{ s.best }}</strong>&ngsp;
+              <span class="muted">{{ s.pv.slice(1, 8).join(' ') }}</span>
+            </p>
+          }
+        } @else {
+          <p class="muted">Turn on for live lines as you move (l).</p>
+        }
+      </div>
+
+      <nav class="tabs">
+        <button type="button" [class.active]="tab() === 'moves'" (click)="tab.set('moves')">Moves</button>
+        @if (gameId()) {
+          <button type="button" [class.active]="tab() === 'review'" (click)="tab.set('review')">
+            Review @if (review()) { <span class="dot"></span> }
+          </button>
+        }
+        <button type="button" [class.active]="tab() === 'questions'" (click)="tab.set('questions')">
+          Ask @if (openQuestions()) { <span class="count">{{ openQuestions() }}</span> }
+        </button>
+      </nav>
+
+      @switch (tab()) {
+        @case ('moves') {
+          <div class="card moves">
+            <app-move-list [root]="tree().root" [version]="version()" [currentId]="current().id" [judgements]="judgements()" (select)="select($event)" />
+            @if (moveNote(); as n) {
+              <p class="comment">
+                @if (n.clock) {
+                  <span class="muted">⏱ {{ n.clock }} left</span>
+                }
+                {{ n.text }}
+              </p>
+            }
+          </div>
+
+          @if (gameId()) {
+            <div class="card analysis">
+              @switch (analysisState()?.status) {
+                @case ('running') {
+                  <p>
+                    Analysing with {{ analysisState()?.job?.engine }} at depth {{ analysisState()?.job?.depth }} —
+                    {{ analysisState()?.job?.done }}/{{ analysisState()?.job?.total }} positions
+                  </p>
+                  <progress [value]="analysisState()?.job?.done ?? 0" [max]="analysisState()?.job?.total ?? 1"></progress>
+                }
+                @case ('done') {
+                  @if (analysis(); as a) {
+                    <table class="summary">
+                      <thead>
+                        <tr><th></th><th>Accuracy</th><th>ACPL</th><th class="inaccuracy">?!</th><th class="mistake">?</th><th class="blunder">??</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td><span class="swatch" title="White"></span>{{ game()?.white ?? 'White' }}</td>
+                          <td><strong>{{ a.summary.white.accuracy }}%</strong></td>
+                          <td>{{ a.summary.white.acpl }}</td>
+                          <td>{{ a.summary.white.inaccuracies }}</td>
+                          <td>{{ a.summary.white.mistakes }}</td>
+                          <td>{{ a.summary.white.blunders }}</td>
+                        </tr>
+                        <tr>
+                          <td><span class="swatch black" title="Black"></span>{{ game()?.black ?? 'Black' }}</td>
+                          <td><strong>{{ a.summary.black.accuracy }}%</strong></td>
+                          <td>{{ a.summary.black.acpl }}</td>
+                          <td>{{ a.summary.black.inaccuracies }}</td>
+                          <td>{{ a.summary.black.mistakes }}</td>
+                          <td>{{ a.summary.black.blunders }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <p class="muted small">
+                      {{ a.engineVersion ?? a.engine }}, depth {{ a.depth }}.
+                      @if (a.turningPoint !== null) {
+                        <button type="button" class="link" (click)="goToPly(a.turningPoint)">Go to the turning point</button>
+                      }
+                      · <button type="button" class="link" (click)="startAnalysis()">Re-run</button>
+                    </p>
+                  }
+                }
+                @default {
+                  @if (analysisState()?.status === 'stale') {
+                    <p class="warn">The moves changed since this game was analysed.</p>
+                  }
+                  @if (analysisState()?.status === 'error') {
+                    <p class="error">Analysis failed: {{ analysisState()?.job?.error }}</p>
+                  }
+                  <div class="row-buttons">
+                    <button type="button" class="primary" [disabled]="engines().length === 0" (click)="startAnalysis()">Analyse game</button>
+                    <select [value]="analysisDepth()" (change)="analysisDepth.set(+inputValue($event))">
+                      @for (d of depths; track d.depth) {
+                        <option [value]="d.depth" [selected]="d.depth === analysisDepth()">{{ d.label }}</option>
+                      }
+                    </select>
+                  </div>
+                  <p class="muted small">Every move judged by win-probability lost, the way Lichess does it.</p>
+                }
+              }
+              @if (analysisError()) {
+                <p class="error">{{ analysisError() }}</p>
+              }
+            </div>
+          }
+        }
+        @case ('review') {
+          <div class="card">
+            @if (review(); as r) {
+              <div class="md" [innerHTML]="reviewHtml()"></div>
+              <p class="muted small">Written by {{ r.coach ?? 'unknown' }} · {{ r.date?.slice(0, 10) }}</p>
+            } @else {
+              <p>No review yet.</p>
+              <p class="muted">
+                With the MCP server connected, ask your AI app to <em>review game {{ gameId() }}</em> (or run the
+                <code>review-game</code> prompt). It analyses the game with the engine and saves the review here.
+              </p>
+              <div class="row-buttons">
+                <button type="button" (click)="copyPrompt('review')">Copy prompt</button>
+                <button type="button" (click)="refreshReview()">Refresh</button>
+              </div>
+            }
+          </div>
+        }
+        @case ('questions') {
+          <div class="card moves compact">
+            <app-move-list [root]="tree().root" [version]="version()" [currentId]="current().id" [judgements]="judgements()" (select)="select($event)" />
+          </div>
+          <div class="card">
+            <app-coach-chat [context]="chatContext()" [resetKey]="tree()" [gameId]="game()?.id ?? null" />
+          </div>
+          <div class="card ask">
+            <label class="lbl" for="q">Ask about this position <span class="muted">(after {{ currentLabel() }})</span></label>
+            <textarea id="q" rows="3" [value]="draft()" (input)="draft.set(inputValue($event))"
+              placeholder="Why not take on e5 here? What's the plan for White?"></textarea>
+            <div class="row-buttons">
+              <button type="button" class="primary" [disabled]="asking() || !draft().trim()" (click)="ask()">Save question</button>
+              <button type="button" (click)="copyPrompt('position')" title="Copy a prompt to paste into any AI chat">Copy as prompt</button>
+              <button type="button" (click)="refreshQuestions()">Refresh</button>
+            </div>
+            <p class="muted small">
+              For an answer now, use <strong>Ask the coach</strong> above. Saved questions wait in the data folder until an AI app answers them
+              over MCP ("answer my chess questions").
+            </p>
+          </div>
+          @for (q of questions(); track q.id) {
+            <div class="card question" [class.open]="q.status === 'open'">
+              <div class="q-head">
+                <button type="button" class="link" (click)="openQuestion(q)">{{ q.lastMove ?? 'Start position' }}</button>
+                <span class="muted small">{{ q.asked.slice(0, 10) }} · {{ q.status }}</span>
+              </div>
+              <p class="q-text">{{ q.question }}</p>
+              @if (q.answer) {
+                <div class="md answer" [innerHTML]="answerHtml(q)"></div>
+              }
+            </div>
+          }
+        }
+      }
+
+      @if (notice()) {
+        <p class="notice" (click)="notice.set(null)">{{ notice() }}</p>
+      }
+    }
+  </section>
+</div>

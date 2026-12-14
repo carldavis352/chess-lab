@@ -1,0 +1,6 @@
+{
+  "//": "The Node.js the Windows installer bundles. Change all three together; the hash is from https://nodejs.org/dist/v<version>/SHASUMS256.txt",
+  "version": "24.23.0",
+  "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip",
+  "sha256": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772"
+}

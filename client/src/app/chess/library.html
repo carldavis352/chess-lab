@@ -1,0 +1,111 @@
+<div class="library">
+  <section class="games">
+    <div class="head">
+      <h1>Games</h1>
+      <input type="text" placeholder="Filter by player, opening, event, date…" [value]="filter()" (input)="filter.set(inputValue($event))" />
+    </div>
+
+    @if (loading()) {
+      <p class="muted">Loading…</p>
+    } @else if (error()) {
+      <p class="error">{{ error() }}</p>
+    } @else if (games().length === 0) {
+      <div class="empty">
+        <p>No games yet. Import a PGN on the right, <a routerLink="/play">play the engine</a>, or open the <a routerLink="/analysis">analysis board</a>.</p>
+      </div>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            @for (c of columns; track c.key) {
+              <th [class.num]="c.key === 'moves'" [attr.aria-sort]="ariaSort(c.key)">
+                <button type="button" class="sort" [class.on]="sort().key === c.key" (click)="sortBy(c.key)" [title]="'Sort by ' + c.label.toLowerCase()">
+                  @if (c.key === 'white') {
+                    <span class="swatch"></span>
+                  } @else if (c.key === 'black') {
+                    <span class="swatch black"></span>
+                  }
+                  {{ c.label }}
+                  <span class="arrow">{{ sort().key === c.key ? (sort().dir === 'asc' ? '▲' : '▼') : '' }}</span>
+                </button>
+              </th>
+            }
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of shown(); track g.id) {
+            <tr (click)="open(g)">
+              <td class="date">{{ g.date ?? '—' }}</td>
+              <td><span class="swatch" title="White"></span>{{ g.white ?? '?' }} @if (g.whiteElo) { <span class="elo">{{ g.whiteElo }}</span> }</td>
+              <td><span class="swatch black" title="Black"></span>{{ g.black ?? '?' }} @if (g.blackElo) { <span class="elo">{{ g.blackElo }}</span> }</td>
+              <td class="result">{{ g.result }}</td>
+              <td class="opening">{{ g.eco }} {{ g.opening }}</td>
+              <td class="num">{{ moves(g) }}</td>
+              <td class="flags">
+                @if (isResumable(g)) {
+                  <button type="button" class="resume" title="Carry on this game against the engine" (click)="resume(g, $event)">▶ Resume</button>
+                }
+                @if (g.variant === 'chess960') {
+                  <span class="flag frc" title="Chess960 / Freestyle">960</span>
+                }
+                @if (g.analysed) {
+                  <span class="flag" title="Engine analysis saved">⚙</span>
+                }
+                @if (g.reviewed) {
+                  <span class="flag" title="Has a written review">✎</span>
+                }
+                @if (g.questions.open) {
+                  <span class="flag q" title="Open questions">?{{ g.questions.open }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="muted small">{{ shown().length }} of {{ games().length }} games</p>
+    }
+  </section>
+
+  <aside class="import">
+    <div class="card drop" [class.dragging]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+      <h2>Import PGN</h2>
+      <p class="muted small">
+        Download games from chess.com (game → Share → PGN, or Archive → Download) or Lichess (game → Share &amp; export,
+        or your profile's Export games). Drop the files here, or paste.
+      </p>
+      <label class="file">
+        <input type="file" accept=".pgn,text/plain" multiple (change)="importFiles(files($event))" />
+        Choose PGN files…
+      </label>
+      <textarea rows="6" placeholder="[Event &quot;…&quot;] 1. e4 e5 …" [value]="pasted()" (input)="pasted.set(inputValue($event))"></textarea>
+      <button type="button" class="primary" [disabled]="importing() || !pasted().trim()" (click)="importText(pasted())">Import pasted PGN</button>
+
+      @if (importing()) {
+        <p class="muted">Importing…</p>
+      }
+      @if (importError()) {
+        <p class="error">{{ importError() }}</p>
+      }
+      @if (importResult(); as r) {
+        <div class="result-box">
+          <p>
+            Imported <strong>{{ r.imported.length }}</strong>
+            @if (r.duplicates.length) {
+              · {{ r.duplicates.length }} already in the library
+            }
+            @if (r.rejected.length) {
+              · {{ r.rejected.length }} rejected
+            }
+          </p>
+          @for (x of r.rejected; track x.index) {
+            <p class="error small">Game {{ x.index }}: {{ x.reason }}</p>
+          }
+          @if (r.imported.length === 1) {
+            <a [routerLink]="['/game', r.imported[0].id]">Open it →</a>
+          }
+        </div>
+      }
+    </div>
+  </aside>
+</div>

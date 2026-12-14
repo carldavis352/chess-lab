@@ -1,0 +1,19 @@
+{
+  "name": "@chess-lab/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chess Lab MCP server: lets an AI app analyse and review your games over the Chess Lab API",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "license": "MIT"
+}

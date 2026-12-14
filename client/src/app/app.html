@@ -1,0 +1,24 @@
+<header class="shell-nav">
+  <a class="brand" routerLink="/">♞ Chess Lab</a>
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Games</a>
+    <a routerLink="/play" routerLinkActive="active">Play</a>
+    <a routerLink="/analysis" routerLinkActive="active">Analysis board</a>
+    <a routerLink="/puzzles" routerLinkActive="active">Puzzles</a>
+    <a routerLink="/questions" routerLinkActive="active">Questions</a>
+    <a routerLink="/settings" routerLinkActive="active">Settings</a>
+    <a routerLink="/help" routerLinkActive="active">Help</a>
+  </nav>
+  <span class="spacer"></span>
+  <button
+    class="theme-toggle"
+    type="button"
+    (click)="theme.toggle()"
+    [title]="theme.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+  >
+    {{ theme.theme() === 'dark' ? '☀' : '☾' }}
+  </button>
+</header>
+<main class="shell-main">
+  <router-outlet />
+</main>

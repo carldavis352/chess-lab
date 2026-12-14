@@ -1,0 +1,15 @@
+{
+  "dataDir": "C:\\Users\\you\\Documents\\Chess Lab",
+  "port": 8960,
+  "bind": ["127.0.0.1"],
+  "analysis": { "depth": 18, "threads": 2, "hashMb": 256 },
+  "assistants": {
+    "local": true,
+    "api": {
+      "name": "My AI service",
+      "baseUrl": "https://api.example.com/v1",
+      "model": "a-small-model",
+      "apiKeyEnv": "COACH_API_KEY"
+    }
+  }
+}
