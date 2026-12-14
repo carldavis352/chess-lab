@@ -1,0 +1,413 @@
+.review {
+  display: grid;
+  grid-template-columns: minmax(280px, 640px) minmax(300px, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .review {
+    grid-template-columns: 1fr;
+  }
+}
+
+.board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.board-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* Player strips above and below the board, indented past the eval bar. */
+.strip {
+  padding-left: 30px;
+}
+
+.board-row app-board {
+  flex: 1;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.controls .spacer {
+  flex: 1;
+}
+
+.verdict {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border-left: 4px solid;
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+
+.verdict.inaccuracy {
+  border-color: #2d8fc4;
+}
+
+.verdict.mistake {
+  border-color: #c98500;
+}
+
+.verdict.blunder {
+  border-color: #d33d3d;
+}
+
+.explore-note {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.game-head h1 {
+  font-size: 1.3rem;
+  margin: 0 0 0.2rem;
+}
+
+.game-head h1 .vs {
+  margin: 0 0.35em;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85em;
+}
+
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.result {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.badge {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--card-back-bg);
+  border: 1px solid var(--card-back-border);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+}
+
+.lbl {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  align-items: center;
+}
+
+select {
+  font: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 0.3rem 0.4rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.engine-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.depth {
+  margin-left: auto;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lines {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+}
+
+.lines li {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.2rem 0.25rem;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lines li:hover {
+  background: var(--toolbar-hover);
+}
+
+.ev {
+  min-width: 3.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ev.neg {
+  color: var(--muted);
+}
+
+.pv {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stored {
+  margin: 0.45rem 0 0;
+  font-size: 0.9rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.3rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.35rem 0.8rem;
+  color: var(--muted);
+}
+
+.tabs button.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.tabs .count {
+  display: inline-block;
+  min-width: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.75rem;
+}
+
+.tabs .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+.moves {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+/* On the Ask tab: short enough to keep the coach chat in view. */
+.moves.compact {
+  max-height: 170px;
+}
+
+.comment {
+  margin: 0.5rem 0 0;
+  font-style: italic;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.summary {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.summary th,
+.summary td {
+  text-align: center;
+  padding: 0.2rem 0.35rem;
+}
+
+.summary td:first-child {
+  text-align: left;
+}
+
+.summary .inaccuracy {
+  color: #2d8fc4;
+}
+
+.summary .mistake {
+  color: #c98500;
+}
+
+.summary .blunder {
+  color: #d33d3d;
+}
+
+progress {
+  width: 100%;
+}
+
+.question.open {
+  border-left: 3px solid var(--accent);
+}
+
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.q-text {
+  margin: 0.3rem 0;
+  white-space: pre-wrap;
+}
+
+.answer {
+  border-top: 1px solid var(--border);
+  padding-top: 0.45rem;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.82rem;
+}
+
+.error {
+  color: var(--danger-text);
+}
+
+.warn {
+  color: #c98500;
+}
+
+.notice {
+  background: var(--card-back-bg);
+  border: 1px solid var(--card-back-border);
+  border-radius: 6px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+
+/* Position editor (free board) */
+.setup h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.3rem;
+}
+.setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  margin: 0.6rem 0;
+}
+.setup-row .lbl {
+  margin: 0;
+  min-width: 4.5rem;
+}
+.segmented {
+  display: flex;
+}
+.segmented button {
+  border-radius: 0;
+  min-width: 4.5rem;
+}
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.segmented button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.segmented button + button {
+  border-left: none;
+}
+.segmented button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.setup-row.castling {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.setup-row.castling .lbl {
+  grid-column: 1 / -1;
+}
+.castling label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+}
+.castling label.off {
+  color: var(--faint);
+}
+.setup .fen {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.8rem;
+  margin-bottom: 0.4rem;
+}
+
+.resume-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0.4rem 0;
+}
