@@ -1,0 +1,172 @@
+name: Release
+
+# Every push to master is checked, and when its commits call for a new version, semantic-release
+# makes the tag and the GitHub release with the built files. It commits nothing to master: the
+# version of a release is its tag. See docs/releasing.md.
+#
+#   test       typecheck and tests
+#   version    semantic-release as a dry run: is there a release, and which version
+#   installer  the Windows installer, installed and started once
+#   archive    the built app for Linux and macOS
+#   release    checksums, attestations, the tag and the release
+#
+# semantic-release is fetched at pinned versions here and is not a dependency of the app.
+# To retry a release that failed, run this by hand on master.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# One release at a time; a run in progress is never cancelled halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail, so a failing semantic-release is not hidden by tee
+
+env:
+  SEMANTIC_RELEASE: >-
+    npx --yes
+    -p semantic-release@25.0.9
+    -p @semantic-release/commit-analyzer@13.0.1
+    -p @semantic-release/release-notes-generator@14.1.1
+    -p @semantic-release/github@12.0.11
+    -p conventional-changelog-conventionalcommits@9.3.1
+    semantic-release
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  version:
+    needs: test
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # semantic-release checks that it can push the tag (a dry run pushes nothing)
+      issues: write
+      pull-requests: write
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the tags and the whole history decide the version
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Next version (dry run)
+        id: next
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $SEMANTIC_RELEASE --dry-run 2>&1 | tee dry-run.log
+          version=$(sed -n 's/.*[Tt]he next release version is \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' dry-run.log | head -n 1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Next release: ${version:-none}"
+
+  installer:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: ./.github/actions/build-installer
+        with:
+          version: v${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: asset-installer
+          path: installer/output/chess-lab-setup-${{ needs.version.outputs.version }}.exe
+          if-no-files-found: error
+
+  archive:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run package -- "v$VERSION"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: asset-archive
+          path: release-assets/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: [version, installer, archive]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag and the release
+      issues: write # semantic-release comments on what a release contains
+      pull-requests: write
+      id-token: write # attestations are signed with this run's identity
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The commit that was built: if master has moved, semantic-release stops, and the next run releases both.
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: asset-*
+          path: release-assets
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: release-assets
+        run: |
+          sha256sum -- *.exe *.tar.gz | tee ../SHA256SUMS
+          mv ../SHA256SUMS SHA256SUMS
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: release-assets/*
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $SEMANTIC_RELEASE 2>&1 | tee release.log
+          # What was released is what was built.
+          grep -q "Created tag v$VERSION" release.log || { echo "::error::semantic-release did not create v$VERSION, the version that was built."; exit 1; }
