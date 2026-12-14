@@ -1,0 +1,6 @@
+{
+  "//": "The Stockfish that setup downloads on Windows when the computer has none. Change all three together; the hash is the release asset's, shown on its GitHub page.",
+  "version": "19",
+  "url": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip",
+  "sha256": "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7"
+}
