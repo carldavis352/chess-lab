@@ -19,7 +19,7 @@ Chess Lab runs as a small icon in the notification area, next to the clock. Clic
 
 ## Linux and macOS
 
-You need [Node.js](https://nodejs.org) 24 or newer, and Stockfish:
+You need [Node.js](https://nodejs.org) 24 or newer (tested on 24 and 26), and Stockfish:
 
 ```sh
 sudo apt install stockfish    # Debian, Ubuntu
