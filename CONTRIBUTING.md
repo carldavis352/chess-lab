@@ -4,7 +4,7 @@ Thanks for helping. [How it works](docs/architecture.md) explains the design, an
 
 ## Setup
 
-You need Node.js 24 or newer. Stockfish is only needed to run the app; the tests use a fake engine.
+You need Node.js 24 or newer; the checks run on 24 and 26. Stockfish is only needed to run the app; the tests use a fake engine.
 
 ```sh
 git clone https://github.com/carldavis352/chess-lab.git
