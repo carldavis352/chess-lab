@@ -15,6 +15,8 @@ export interface AssistantInfo {
   engineTools: boolean;
   /** Used unless another is picked; null = the CLI's own default. */
   model: string | null;
+  /** The model saved in the settings; null = chosen automatically. */
+  savedModel: string | null;
   effort: string | null;
   /** What the model picker offers (empty when the CLI couldn't be asked). */
   models: ModelChoice[];
@@ -51,6 +53,38 @@ export function validPick(a: Pick<AssistantInfo, 'models' | 'efforts'>, pick: Mo
 /** The effort levels to offer with a model (null = the assistant's default model). */
 export function effortChoices(a: Pick<AssistantInfo, 'models' | 'efforts'>, model: string | null): string[] {
   return (model ? a.models.find((m) => m.id === model)?.efforts : null) ?? a.efforts;
+}
+
+/** A change on the Settings page to what is saved for a coach. An effort the new model doesn't take is dropped. */
+export function coachChange(
+  a: Pick<AssistantInfo, 'id' | 'savedModel' | 'effort' | 'models' | 'efforts'>,
+  change: Partial<ModelPick>,
+): ModelPick & { id: AssistantInfo['id'] } {
+  // Back to automatic: an effort chosen for another model goes too.
+  if (change.model === null) return { id: a.id, model: null, effort: null };
+  const model = change.model ?? a.savedModel;
+  const effort = change.effort !== undefined ? change.effort : a.effort;
+  return { id: a.id, model, effort: effort && effortChoices(a, model).includes(effort) ? effort : null };
+}
+
+const PICKS_KEY = 'chess.chatModels';
+
+/** The model and effort picked beside each coach, remembered in this browser. */
+export function readPicks(): Record<string, ModelPick> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}') as unknown;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, ModelPick>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writePicks(picks: Record<string, ModelPick>): void {
+  try {
+    localStorage.setItem(PICKS_KEY, JSON.stringify(picks));
+  } catch {
+    /* the choice just won't persist */
+  }
 }
 
 /** What "Default" means in the pickers, when it is known: "Default (grok-4.7)", "Default (low)". */

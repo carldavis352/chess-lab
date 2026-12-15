@@ -21,7 +21,7 @@ import { EMPTY_PLACEMENT, START_PLACEMENT, castlingAllowed, setupFen, setupFromF
 import { DEFAULT_SORT, nextSort, readSort, sortGames } from './library';
 import type { EngineInfo, GameSummary } from '../models';
 import { enginePlayerName, isResumable, resumePlan, timeControlFromHeader } from './resume';
-import { answerMeta, defaultLabels, effortChoices, parseSseFrame, takeSseFrames, validPick, type AssistantInfo } from './chat';
+import { answerMeta, coachChange, defaultLabels, effortChoices, parseSseFrame, takeSseFrames, validPick, type AssistantInfo } from './chat';
 import { GameTree, positionFromFen, START_FEN } from './tree';
 import { checkMove, drillOutcome, evalFor, fenAfter, numberedSans, themeLabel } from './puzzle';
 import {
@@ -306,8 +306,10 @@ describe('coach chat model picker', () => {
     id: 'codex',
     name: 'Codex',
     available: true,
+    sendsData: true,
     engineTools: true,
     model: null,
+    savedModel: null,
     effort: null,
     models: [model('sol', ['low', 'medium', 'ultra'], { defaultEffort: 'low' }), model('luna', ['low', 'medium'])],
     efforts: ['low', 'medium'],
@@ -320,6 +322,14 @@ describe('coach chat model picker', () => {
     expect(validPick(codex, undefined)).toEqual({ model: null, effort: null });
     expect(effortChoices(codex, 'sol')).toEqual(['low', 'medium', 'ultra']);
     expect(effortChoices(codex, null)).toEqual(['low', 'medium']);
+  });
+
+  it('saves a model with an effort it takes', () => {
+    const saved = { ...codex, savedModel: 'sol', effort: 'ultra' };
+    expect(coachChange(codex, { model: 'sol' })).toEqual({ id: 'codex', model: 'sol', effort: null });
+    expect(coachChange({ ...saved, efforts: ['low', 'medium', 'ultra'] }, { effort: 'low' })).toEqual({ id: 'codex', model: 'sol', effort: 'low' });
+    expect(coachChange(saved, { model: 'luna' })).toEqual({ id: 'codex', model: 'luna', effort: null });
+    expect(coachChange(saved, { model: null })).toEqual({ id: 'codex', model: null, effort: null });
   });
 
   it('says what Default means when it is known', () => {

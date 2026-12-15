@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { SettingsService, type Settings, type SettingsChange } from '../core/settings.service';
 import { ChessApiService, errorText } from './chess-api.service';
-import type { AssistantInfo } from './logic/chat';
+import { coachChange, readPicks, writePicks, type AssistantInfo, type ModelPick } from './logic/chat';
 import type { EngineInfo } from './models';
 
 /**
@@ -80,13 +80,38 @@ import type { EngineInfo } from './models';
                 @for (a of coaches(); track a.id) {
                   <li>
                     <span class="ok">✓</span> {{ a.name }}
-                    @if (a.model) {
-                      <span class="muted small">&ngsp;{{ a.model }}&ngsp;</span>
-                    }
                     <span class="tag" [class.away]="a.sendsData">{{ a.sendsData ? 'sends your question and game online' : 'stays on this computer' }}</span>
+                    @if (a.models.length > 0) {
+                      <div class="pick">
+                        <select [attr.aria-label]="'Model for ' + a.name" [disabled]="saving()" (change)="setCoach(a, { model: value($event) || null })">
+                          <option value="" [selected]="!a.savedModel">Automatic{{ a.savedModel ? '' : automatic(a) }}</option>
+                          @for (m of a.models; track m.id) {
+                            <option [value]="m.id" [selected]="m.id === a.savedModel">{{ m.label }}</option>
+                          }
+                          @if (missing(a)) {
+                            <option [value]="a.savedModel" selected>{{ a.savedModel }} (not in its list)</option>
+                          }
+                        </select>
+                        @if (a.efforts.length > 0) {
+                          <select [attr.aria-label]="'Effort for ' + a.name" [disabled]="saving()" (change)="setCoach(a, { effort: value($event) || null })">
+                            <option value="" [selected]="!a.effort">Automatic effort</option>
+                            @for (e of a.efforts; track e) {
+                              <option [value]="e" [selected]="e === a.effort">{{ e }} effort</option>
+                            }
+                          </select>
+                        }
+                      </div>
+                    }
                   </li>
                 }
               </ul>
+              @if (coachError()) {
+                <p class="error small" role="alert">{{ coachError() }}</p>
+              }
+              <p class="muted small">
+                The model chosen here is saved in the settings file and used for every game. You can still pick another one beside a
+                question.
+              </p>
 
               <label class="check">
                 <input type="checkbox" [checked]="s.local" [disabled]="saving()" (change)="save({ local: checked($event) })" />
@@ -183,6 +208,22 @@ import type { EngineInfo } from './models';
     .coaches li {
       padding: 0.2rem 0;
     }
+    .pick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0.25rem 0 0.35rem 1.2rem;
+    }
+    .pick select {
+      max-width: 100%;
+      font: inherit;
+      font-size: 0.88rem;
+      padding: 0.3rem 0.4rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+    }
     .tag {
       font-size: 0.75rem;
       border: 1px solid var(--border);
@@ -229,6 +270,7 @@ export class SettingsPage {
   readonly apiModel = signal('');
   readonly apiKeyEnv = signal('');
   readonly apiError = signal<string | null>(null);
+  readonly coachError = signal<string | null>(null);
   readonly engines = signal<EngineInfo[]>([]);
   readonly enginesLoaded = signal(false);
   private readonly assistants = signal<AssistantInfo[]>([]);
@@ -268,6 +310,26 @@ export class SettingsPage {
     });
   }
 
+  setCoach(a: AssistantInfo, change: Partial<ModelPick>): void {
+    this.coachError.set(null);
+    this.save({ coach: coachChange(a, change) }, this.coachError, () => {
+      // A model picked beside a question earlier would still win over this one.
+      const { [a.id]: _, ...others } = readPicks();
+      writePicks(others);
+    });
+  }
+
+  /** What automatic comes to now: " (Haiku)". */
+  automatic(a: AssistantInfo): string {
+    const label = a.models.find((m) => m.id === a.model)?.label ?? a.model;
+    return label ? ` (${label})` : '';
+  }
+
+  /** The saved model is one the coach doesn't list, such as a local model that was removed. */
+  missing(a: AssistantInfo): boolean {
+    return a.savedModel !== null && !a.models.some((m) => m.id === a.savedModel);
+  }
+
   saveApi(): void {
     this.apiError.set(null);
     this.save(
@@ -292,6 +354,7 @@ export class SettingsPage {
       error: (err: unknown) => {
         this.saving.set(false);
         error.set(errorText(err));
+        this.loadCoaches(); // the pickers show what is saved, not what was refused
       },
     });
   }

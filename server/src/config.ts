@@ -125,6 +125,8 @@ export interface ApiAssistantConfig {
 export interface AssistantsConfig {
   /** Look for Ollama and LM Studio on this computer. */
   local: boolean;
+  /** The model to ask each of them for; absent = the smallest one there. */
+  localModels: Partial<Record<'ollama' | 'lmstudio', string>>;
   api: ApiAssistantConfig | null;
   /** Per CLI. Absent = detect it and use its defaults. */
   cli: Partial<Record<AssistantCli, AssistantCliConfig>>;
@@ -286,7 +288,7 @@ export function normalizeApi(raw: unknown): ApiAssistantConfig | null {
  * each CLI may be `false` (hidden) or `{ enabled?, path?, model?, effort? }`.
  */
 function normalizeAssistants(raw: unknown, baseDir: string): AssistantsConfig {
-  if (raw === undefined || raw === null) return { local: true, api: null, cli: {}, timeoutSec: 180 };
+  if (raw === undefined || raw === null) return { local: true, localModels: {}, api: null, cli: {}, timeoutSec: 180 };
   if (typeof raw !== 'object' || Array.isArray(raw)) fail('"assistants" must be an object');
   const o = raw as Record<string, unknown>;
   const cli: AssistantsConfig['cli'] = {};
@@ -300,7 +302,7 @@ function normalizeAssistants(raw: unknown, baseDir: string): AssistantsConfig {
     if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(`assistants.${id} must be false or an object`);
     const e = v as Record<string, unknown>;
     if (e.path !== undefined && (typeof e.path !== 'string' || e.path.trim() === '')) fail(`assistants.${id}.path must be a path`);
-    if (e.model !== undefined && (typeof e.model !== 'string' || !/^[\w.:\/-]{1,80}$/.test(e.model))) {
+    if (e.model !== undefined && (typeof e.model !== 'string' || !MODEL_RE.test(e.model))) {
       fail(`assistants.${id}.model must be a model name`);
     }
     if (e.effort !== undefined && (typeof e.effort !== 'string' || !/^[a-z]{2,12}$/.test(e.effort))) {
@@ -313,11 +315,21 @@ function normalizeAssistants(raw: unknown, baseDir: string): AssistantsConfig {
       effort: typeof e.effort === 'string' ? e.effort : null,
     };
   }
+  const localModels: AssistantsConfig['localModels'] = {};
+  for (const id of ['ollama', 'lmstudio'] as const) {
+    const v = o[id];
+    if (v === undefined) continue;
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(`assistants.${id} must be an object such as { "model": "llama3.2:3b" }`);
+    const { model } = v as Record<string, unknown>;
+    if (model === undefined) continue;
+    if (typeof model !== 'string' || !MODEL_RE.test(model)) fail(`assistants.${id}.model must be a model name`);
+    localModels[id] = model;
+  }
   const t = o.timeoutSec;
   if (t !== undefined && (typeof t !== 'number' || !Number.isInteger(t) || t < 10 || t > 900)) {
     fail('assistants.timeoutSec must be an integer from 10 to 900');
   }
-  return { local: o.local !== false, api: normalizeApi(o.api), cli, timeoutSec: typeof t === 'number' ? t : 180 };
+  return { local: o.local !== false, localModels, api: normalizeApi(o.api), cli, timeoutSec: typeof t === 'number' ? t : 180 };
 }
 
 /** Validate a raw config object. Everything has a default; relative paths are from `baseDir`. */

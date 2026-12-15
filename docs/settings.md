@@ -8,7 +8,7 @@ The **Settings** page covers the data folder and the AI coach. Everything else i
 | macOS | `~/Library/Application Support/Chess Lab/config.json` |
 | Linux | `~/.config/chess-lab/config.json` |
 
-A `config.json` beside the program is used instead if there is one. `CHESS_LAB_CONFIG` names another file, and `CHESS_LAB_PORT` overrides the port. Restart Chess Lab after editing. Every setting is optional; [config.example.json](../config.example.json) shows the common ones.
+A `config.json` beside the program is used instead if there is one. `CHESS_LAB_CONFIG` names another file, and `CHESS_LAB_PORT` overrides the port. Restart Chess Lab after editing it by hand. Every setting is optional; [config.example.json](../config.example.json) shows the common ones.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ A `config.json` beside the program is used instead if there is one. `CHESS_LAB_C
 | `puzzles.workers` | a quarter of your cores | engines searching at once while finding puzzles |
 | `assistants.local` | `true` | look for Ollama and LM Studio |
 | `assistants.api` | none | an OpenAI-style service: `name`, `baseUrl`, `model`, and `apiKeyEnv` or `apiKey` |
+| `assistants.ollama`, `.lmstudio` | the smallest model there | `{ "model": "…" }` |
 | `assistants.claude`, `.codex`, `.grok`, `.agy` | found automatically | `false` hides one; or `{ "model": "…", "effort": "low", "path": "…" }` |
 | `assistants.timeoutSec` | `180` | longest one question may take |
 

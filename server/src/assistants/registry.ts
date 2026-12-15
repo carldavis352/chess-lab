@@ -28,6 +28,8 @@ export interface AssistantInfo {
   engineTools: boolean;
   /** Used unless another is picked: the settings' model, else a small one. Null = the CLI's own default. */
   model: string | null;
+  /** The model saved in the settings; null = chosen automatically. */
+  savedModel: string | null;
   effort: string | null;
   /** What the model picker offers (empty when the CLI couldn't be asked). */
   models: ModelChoice[];
@@ -56,7 +58,7 @@ export function assistantsFrom(settings: AssistantsConfig): AssistantDefinition[
   const blank = { path: null, prefixArgs: [], model: null, effort: null };
   const defs: AssistantDefinition[] = [];
   if (settings.local) {
-    for (const s of LOCAL_SERVERS) defs.push({ ...blank, id: s.id, name: s.name, http: { baseUrl: s.baseUrl, apiKey: null } });
+    for (const s of LOCAL_SERVERS) defs.push({ ...blank, id: s.id, name: s.name, model: settings.localModels[s.id] ?? null, http: { baseUrl: s.baseUrl, apiKey: null } });
   }
   if (settings.api) {
     const { name, model, baseUrl } = settings.api;
@@ -76,7 +78,9 @@ function smallestLocal(models: ModelChoice[]): ModelChoice | undefined {
 
 /** The model to use when the question doesn't pick one. */
 function defaultModel(def: AssistantDefinition, models: ModelChoice[]): string | null {
-  if (def.model) return def.model;
+  // A model that was removed from Ollama or LM Studio can't be asked: another one there can.
+  const gone = (def.id === 'ollama' || def.id === 'lmstudio') && models.length > 0 && !models.some((m) => m.id === def.model);
+  if (def.model && !gone) return def.model;
   // A model in a local server was put there by the user: any of them will do.
   const general = models.filter((m) => !CODE_OR_LONG.test(m.id));
   return smallModel(general.length > 0 ? general : models) ?? (def.http ? (smallestLocal(models)?.id ?? null) : null);
@@ -132,10 +136,11 @@ export class Assistants {
           id: d.id,
           name: d.name,
           // An API that lists nothing is still worth asking when the settings name its model.
-          available: d.http ? models.length > 0 || d.model !== null : d.id === 'stockfish' || d.path !== null,
+          available: d.http ? models.length > 0 || (d.id === 'api' && d.model !== null) : d.id === 'stockfish' || d.path !== null,
           sendsData: sendsData(d, model),
           engineTools: this.hasEngineTools(d),
           model,
+          savedModel: d.model,
           effort: d.effort,
           models,
           efforts: d.path ? effortsFor(d.id, models, model) : [],
@@ -175,7 +180,8 @@ export class Assistants {
       throw new BadRequest(`${model ?? `${def.name}'s default model`} takes effort ${efforts.join(', ')}, not "${askedEffort}"`);
     }
     // config.json's effort only goes with the model it was set beside.
-    const effort = askedEffort ?? (asked && def.effort && !efforts.includes(def.effort) ? null : def.effort);
+    const known = models.some((m) => m.id === model);
+    const effort = askedEffort ?? (known && def.effort && !efforts.includes(def.effort) ? null : def.effort);
     return { ...def, model, effort };
   }
 

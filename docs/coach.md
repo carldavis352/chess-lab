@@ -35,6 +35,12 @@ If Claude Code (`claude`), Codex (`codex`), Grok (`grok`) or Antigravity (`agy`)
 
 **Stockfish only** answers straight from the engine's findings, in plain sentences.
 
+### Changing the model
+
+Chess Lab picks a small model by itself. To use another one, open **Settings** and choose it, and its effort where there is one, under the coach's name. That is saved in the settings file and used for every game.
+
+You can also pick a model above a question on the **Ask** tab. Only that browser remembers it, and it wins over the saved one until you change the model on the Settings page again.
+
 ## How an answer is made
 
 1. **Stockfish looks first.** It finds the best lines in the position, checks any move you named, and works out what the last move cost and why: a piece left where it can be taken, a defender that moved away, a fork, a mate.
